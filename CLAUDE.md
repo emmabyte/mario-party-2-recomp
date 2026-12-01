@@ -23,10 +23,10 @@ This repo is the game: its recompilation, the patches over it, the desktop build
   `RecompFrontend` at the commits N64Recomp-browser's web forks are built on, and `N64Recomp-browser` at a release
   tag. The web support every recomp's page shares is developed and documented there; `tools/build_n64recomp.sh` and
   `CMakeLists.txt` apply its `patches/` to the other three.
-- `docs/processes.md`: what is this game's in the engine's process scheduler, whose code and how it runs on threads
-  are `lib/mario-party-engine`'s. `docs/web.md`: the web page, its shader list (`src/rt64_shaders.txt`, recorded by
-  `tools/shader_plan.json`) and the survey (`patches/survey.c`, `src/game/survey.cpp`, `tools/survey.js`) that takes a
-  plan to any board or minigame.
+- `docs/netplay.md`: online play, this game's side of the engine's netplay. `docs/processes.md`: what is this game's
+  in the engine's process scheduler, whose code and how it runs on threads are `lib/mario-party-engine`'s.
+  `docs/web.md`: the web page, its shader list (`src/rt64_shaders.txt`, recorded by `tools/shader_plan.json`) and the
+  survey (`patches/survey.c`, `src/game/survey.cpp`, `tools/survey.js`) that takes a plan to any board or minigame.
 - Comments beside the code, for how and why: each file's header. Read the header of the file you change and update
   it in the same commit.
 
@@ -100,5 +100,9 @@ This repo is the game: its recompilation, the patches over it, the desktop build
   minigame whose 3D ends short of a wide window's edges (Bumper Balls' lava, Sneak 'n' Snore's walls) is drawn no wider
   than where it ends, `patches/widescreen.c`'s second list, with black bars only past that.
 - **Saves.** EEPROM, 4 Kbit. `main.cpp` declares `SaveType::Eep4k`; the runtime keeps it in `saves/`.
+- **Netplay.** Online play is input lockstep, lib/mario-party-engine's `src/netplay` with this game's `GameSpec`
+  (`src/netplay/mario_party_2.cpp`) and `us.toml`'s netplay hooks: every copy must turn the same inputs into the
+  same RDRAM, which its replay and session tests check (`docs/netplay.md`). A patch that works game state out from
+  the window's shape reads `mp_play_aspect_ratio`, which a session holds at 16:9, never the window's own.
 - **Input.** RecompFrontend's default bindings. Keyboard: WASD the stick, Space A, Left Shift B, Q Z, R R, E L,
   Enter Start, the arrows the C buttons.

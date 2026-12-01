@@ -83,6 +83,105 @@ func = "omOvlGotoEx"
 before_vram = 0x800771EC
 text = "{ void mp_survey_goto(uint8_t*, gpr*, gpr*, gpr*); mp_survey_goto(rdram, &ctx->r4, &ctx->r5, &ctx->r6); }"
 
+# Netplay (lib/mario-party-engine's src/netplay, docs/netplay.md): the hooks its engine side (hudson.cpp there) needs,
+# each where Mario Party 1's us.toml has it in the same engine code. During a session:
+# - the pads the game reads are the session's, a frame's worth at a time (the controller thread's fill of the pad ring
+#   at each VI, and the frame's drain of it);
+# - the clocks the logic reads (the VIs counted, the CPU's count a minigame seeds its random numbers with) are the
+#   frame's;
+# - the sound driver's thread is handed its retraces by netplay, as many a frame as a console playing in time would,
+#   and makes the same number of samples each on every computer;
+# - a board's background loader finishes each piece the board sends it before the board goes on.
+# With no session each hook returns at once, or hands back the value it was given.
+[[patches.hook]]
+func = "func_80016A44_17644"
+before_vram = 0x80016A44
+text = "{ int mp_netplay_si_read(uint8_t*); if (mp_netplay_si_read(rdram)) { ctx->r2 = 0; return; } }"
+
+[[patches.hook]]
+func = "func_80016F54_17B54"
+before_vram = 0x80016F54
+text = "{ void mp_netplay_pad_frame(uint8_t*, recomp_context*); mp_netplay_pad_frame(rdram, ctx); }"
+
+# The scheduler's sound thread, which waits for a VI and then takes a sound task: during a session it waits for the
+# task itself and starts it at once (to after_3, past the call that takes it).
+[[patches.hook]]
+func = "func_8007E754_7F354"
+before_vram = 0x8007E794
+text = "{ int mp_netplay_audio_direct(uint8_t*, recomp_context*); if (mp_netplay_audio_direct(rdram, ctx)) goto after_3; }"
+
+# The VI handler's count of VIs += 1: during a session, the count it stores is netplay's.
+[[patches.hook]]
+func = "func_8007E638_7F238"
+before_vram = 0x8007E698
+text = "{ gpr mp_netplay_vi_tick(uint8_t*, gpr); ctx->r2 = mp_netplay_vi_tick(rdram, ctx->r2); }"
+
+# The main loop's wait for two VIs between frames, and the swap chain's: the VIs that really passed.
+[[patches.hook]]
+func = "func_800409E0_415E0"
+before_vram = 0x80040C10
+text = "{ gpr mp_netplay_real_vi(uint8_t*, gpr); ctx->r3 = mp_netplay_real_vi(rdram, ctx->r3); }"
+
+[[patches.hook]]
+func = "func_8001CCDC_1D8DC"
+before_vram = 0x8001CD90
+text = "{ gpr mp_netplay_real_vi(uint8_t*, gpr); ctx->r4 = mp_netplay_real_vi(rdram, ctx->r4); }"
+
+# osGetCount, which these seed their random numbers with: the frame's count.
+[[patches.hook]]
+func = "func_80109840_331200_name_4E"
+before_vram = 0x80109868
+text = "{ gpr mp_netplay_count(uint8_t*, gpr); ctx->r2 = mp_netplay_count(rdram, ctx->r2); }"
+
+# RequestSIFunction's wait, after its first look at its queue: if the SI manager has not answered yet, waits for it
+# rather than sleeping a frame and looking again.
+[[patches.hook]]
+func = "func_8007EE0C_7FA0C"
+before_vram = 0x8007EEAC
+text = "{ int mp_netplay_si_wait(void); if (ctx->r2 != 0 && mp_netplay_si_wait()) { ctx->r4 = ADD32(ctx->r29, 0x10); ctx->r5 = 0; ctx->r6 = 1; osRecvMesg_recomp(rdram, ctx); } }"
+
+# The VI handler's send to each client: not the retrace to the sound driver's thread, which netplay sends. That
+# thread: at the top of its loop, and once it has taken a message.
+[[patches.hook]]
+func = "func_8007E5DC_7F1DC"
+before_vram = 0x8007E60C
+text = "{ int mp_netplay_vi_client(uint8_t*, gpr, gpr); if (mp_netplay_vi_client(rdram, MEM_W(0, ctx->r16 + 4), ctx->r17)) goto L_8007E618; }"
+
+[[patches.hook]]
+func = "func_800161D4_16DD4"
+before_vram = 0x8001621C
+text = "{ void mp_netplay_audio_wait(uint8_t*); mp_netplay_audio_wait(rdram); }"
+
+[[patches.hook]]
+func = "func_800161D4_16DD4"
+before_vram = 0x80016230
+text = "{ void mp_netplay_audio_got(uint8_t*, gpr); mp_netplay_audio_got(rdram, MEM_W(0, ctx->r29 + 0x10)); }"
+
+# The sound driver's start of a tune, as it gives a music player (a0) the tune's bank (alSeqpSetBank): the frame's
+# retraces go on until the player has taken it.
+[[patches.hook]]
+func = "func_8000EDA4_F9A4"
+before_vram = 0x8000EE04
+text = "{ void mp_netplay_tune_bank(gpr, gpr); mp_netplay_tune_bank(ctx->r4, MEM_W(0xC, ctx->r16)); }"
+
+# The sound driver's thread's count of the sound still to play (after osAiGetLength): a count from the frame, so each
+# retrace makes the same number of samples on every computer.
+[[patches.hook]]
+func = "func_80016320_16F20"
+before_vram = 0x8001636C
+text = "{ gpr mp_netplay_ai_length(uint8_t*, gpr); ctx->r2 = mp_netplay_ai_length(rdram, ctx->r2); }"
+
+# A board's background loader: each piece the board sends it is waited for, on the queue its finished pieces wait on.
+[[patches.hook]]
+func = "func_800518B8_524B8"
+before_vram = 0x80051A54
+text = "{ void mp_netplay_loader_send(gpr); mp_netplay_loader_send(ctx->r5); }"
+
+[[patches.hook]]
+func = "func_800518B8_524B8"
+before_vram = 0x80051A5C
+text = "{ void mp_netplay_loader_sent(uint8_t*, recomp_context*, gpr); mp_netplay_loader_sent(rdram, ctx, (int32_t)0x800E13A0); }"
+
 # The scissor func_8007CA0C_7D60C (Mario Party's pfDrawFonts) sets for the text it draws, and leaves set for what is
 # drawn after it, reaches row 339 of a 240-line picture: (0, 0, 319, 339) in place of (0, 0, 319, 240). A board's
 # objects that the camera has at the picture's bottom then draw past it, which on a console writes a few pixels into the

@@ -118,12 +118,13 @@ static s32 scene_halves = FALSE;
 // A half of a scene split side by side (scene_halves) is the same with no margin: its edges the game's, its outer one
 // at the screen's side and so at the window's, its inner one at the screen's middle and so at the window's centre,
 // each half as wide as half the window, its 3D centred in it and seeing further to each side.
-f32 mp_aspect_ratio(void);
+// The picture's shape the game plays by (src/game/recomp_api.cpp): 16:9 during netplay, whatever the window.
+f32 mp_play_aspect_ratio(void);
 static s32 margin_view(Camera* camera, s32* left, s32* right) {
     f32 stretch, edges[2];
     s32 i;
 
-    if (((scene_margin == 0) && !scene_halves) || board_back_4x3() || (mp_aspect_ratio() <= 4.0f / 3.0f + 0.01f)) {
+    if (((scene_margin == 0) && !scene_halves) || board_back_4x3() || (mp_play_aspect_ratio() <= 4.0f / 3.0f + 0.01f)) {
         return FALSE;
     }
     if (scene_halves) {
@@ -163,8 +164,8 @@ void widescreen_dash_haze(u8* object) {
     s16 sprite = ((s16*)0x8010B2B2)[side];
     s32 out = 0;
 
-    if (scene_halves && !board_back_4x3() && (mp_aspect_ratio() > 4.0f / 3.0f + 0.01f)) {
-        out = (s32)(SCREEN_HEIGHT / 2 * mp_aspect_ratio() - SCREEN_WIDTH / 2 + 0.999f);
+    if (scene_halves && !board_back_4x3() && (mp_play_aspect_ratio() > 4.0f / 3.0f + 0.01f)) {
+        out = (s32)(SCREEN_HEIGHT / 2 * mp_play_aspect_ratio() - SCREEN_WIDTH / 2 + 0.999f);
     }
     SprPosSet(sprite, 0, (side == 0) ? -out : SCREEN_WIDTH / 2, 0);
     SprScaleSet(sprite, 0, (SCREEN_WIDTH / 2 + out) / HAZE_FRAME, SCREEN_HEIGHT / HAZE_FRAME);
@@ -227,7 +228,7 @@ static s32 margin_edge(s32 x, f32 times, f32 window, u16* origin) {
 }
 
 static void margin_scissor(Gfx** gfx, s32 left, s32 top, s32 right, s32 bottom) {
-    f32 window = mp_aspect_ratio() / (4.0f / 3.0f);
+    f32 window = mp_play_aspect_ratio() / (4.0f / 3.0f);
     f32 widest = board_back_widest() / (4.0f / 3.0f);
     f32 times = ((widest > 1.0f) && (widest < window)) ? widest : window;
     u16 left_origin, right_origin;
@@ -467,10 +468,11 @@ static const ParadePlace parade_places[] = {
     { 0x8010B9C0, 700.0f, 0.0f },
 };
 
-f32 mp_aspect_ratio(void);
+// The picture's shape the game plays by (src/game/recomp_api.cpp): 16:9 during netplay, whatever the window.
+f32 mp_play_aspect_ratio(void);
 
 void widescreen_parade(void) {
-    f32 wider = mp_aspect_ratio() - 4.0f / 3.0f;
+    f32 wider = mp_play_aspect_ratio() - 4.0f / 3.0f;
     u32 i;
 
     for (i = 0; i < sizeof(parade_places) / sizeof(parade_places[0]); i++) {
@@ -495,7 +497,7 @@ void widescreen_parade(void) {
 #define THEATER_PICTURE (226.0f / 236.0f)
 
 static f32 theater_widened(void) {
-    f32 times = mp_aspect_ratio() / THEATER_WIDEST;
+    f32 times = mp_play_aspect_ratio() / THEATER_WIDEST;
 
     if (times < 1.0f) {
         times = 1.0f;
@@ -550,7 +552,7 @@ s32 widescreen_theater_wing(s32 x) {
 
 // A half of the picture, from us.toml's hook as the game has made and placed it: it never writes its scale again.
 void widescreen_shy_guy_clouds(s16 model) {
-    f32 times = mp_aspect_ratio() / CLOUDS_WIDEST;
+    f32 times = mp_play_aspect_ratio() / CLOUDS_WIDEST;
 
     if (times < 1.0f) {
         times = 1.0f;

@@ -18,3 +18,4 @@ osStartThread_recomp = 0x8F000030;
 recomp_hud_widest = 0x8F000034;
 mp_aspect_ratio = 0x8F000038;
 mp_model_camera = 0x8F00003C;
+mp_play_aspect_ratio = 0x8F000040;
