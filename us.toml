@@ -91,7 +91,8 @@ text = "{ void mp_survey_goto(uint8_t*, gpr*, gpr*, gpr*); mp_survey_goto(rdram,
 #   frame's;
 # - the sound driver's thread is handed its retraces by netplay, as many a frame as a console playing in time would,
 #   and makes the same number of samples each on every computer;
-# - a board's background loader finishes each piece the board sends it before the board goes on.
+# - a board's background loader finishes each piece the board sends it before the board goes on (not a hook here:
+#   patches/background.c's tile_slot, which replaces the game's send, calls mp_netplay_loader_wait).
 # With no session each hook returns at once, or hands back the value it was given.
 [[patches.hook]]
 func = "func_80016A44_17644"
@@ -170,17 +171,6 @@ text = "{ void mp_netplay_tune_bank(gpr, gpr); mp_netplay_tune_bank(ctx->r4, MEM
 func = "func_80016320_16F20"
 before_vram = 0x8001636C
 text = "{ gpr mp_netplay_ai_length(uint8_t*, gpr); ctx->r2 = mp_netplay_ai_length(rdram, ctx->r2); }"
-
-# A board's background loader: each piece the board sends it is waited for, on the queue its finished pieces wait on.
-[[patches.hook]]
-func = "func_800518B8_524B8"
-before_vram = 0x80051A54
-text = "{ void mp_netplay_loader_send(gpr); mp_netplay_loader_send(ctx->r5); }"
-
-[[patches.hook]]
-func = "func_800518B8_524B8"
-before_vram = 0x80051A5C
-text = "{ void mp_netplay_loader_sent(uint8_t*, recomp_context*, gpr); mp_netplay_loader_sent(rdram, ctx, (int32_t)0x800E13A0); }"
 
 # The scissor func_8007CA0C_7D60C (Mario Party's pfDrawFonts) sets for the text it draws, and leaves set for what is
 # drawn after it, reaches row 339 of a 240-line picture: (0, 0, 319, 339) in place of (0, 0, 319, 240). A board's

@@ -15,7 +15,9 @@ This game's part is where it keeps what netplay reads and writes, and the hooks 
 - `us.toml`'s netplay section: the hooks in the game's functions, each beside the function it hooks. They are the pad
   ring's fill and drain, the VI handler's count and its sound clients, the main loop's and the swap chain's waits, the
   SI manager's wait, the copy of `frandom` in the overlay `syms/` names name_4E, the sound driver's thread, its tune's bank and its sizing
-  of samples, and a board's background loader.
+  of samples.
+- `patches/background.c`'s `tile_slot`, which replaces the game's send of a background piece to its loader: it calls
+  `mp_netplay_loader_wait` (in `patches/syms.ld`) so that a session waits for each piece.
 - `mp_play_aspect_ratio` (`src/game/recomp_api.cpp`, `patches/syms.ld`): what `patches/background.c` and
   `patches/widescreen.c` work game state out from (a board's camera). During a session, a recording or a replay it is
   16:9 whatever the window, so copies with windows of different shapes play the same game. Drawing still follows the
