@@ -494,6 +494,30 @@
       }
     },
     {
+      "id": "bg_zoom_2d",
+      "label": "2D Backgrounds",
+      "help": "How a 2D picture of the screen's size, behind a menu, a board's opening or a results screen, is shown in widescreen. A minigame's or a board's own picture, the logos and the title are left as they are. Original (4:3): keeps the whole picture, with black bars at the sides. Zoom to Fill: zooms in to fill the window's width, cutting off some of the top and bottom.",
+      "in": "graphics",
+      "group": "Graphics",
+      "choices": [
+        {
+          "label": "Original (4:3)",
+          "set": {
+            "bg_zoom_2d": "\"Original\""
+          }
+        },
+        {
+          "label": "Zoom to Fill",
+          "set": {
+            "bg_zoom_2d": "\"Zoom\""
+          }
+        }
+      ],
+      "defaults": {
+        "bg_zoom_2d": "\"Zoom\""
+      }
+    },
+    {
       "id": "input_lag",
       "label": "Input Lag",
       "help": "How soon what you press shows on screen. Reduced: each frame is shown at the screen's next refresh after the game has drawn it. Original: each frame waits for the console's screen refreshes, as on the console.",

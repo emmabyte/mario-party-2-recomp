@@ -23,7 +23,8 @@
 // strip opened at the window's side. Here the camera is kept where the wider picture stays on the map
 // (lib/mario-party-engine's src/aspect_ratio.cpp gives its width), so it stops short of the edge by as much of the
 // map as the window shows past 4:3, and all a 4:3 picture showed there is still on screen. A map narrower than the
-// picture keeps its camera in its middle, with black at both sides. Everything else is the game's as it was.
+// picture keeps its camera in its middle, with black at both sides. A map no wider than the screen is zoomed to the
+// window's sides at 2D Backgrounds' Zoom to Fill (zoom_to_fill). Everything else is the game's as it was.
 
 #include "patches.h"
 #include "game/malloc.h"
@@ -111,6 +112,9 @@ void func_800A5530_A6130(void* ptr, s32 size);
 s16 func_8007C058_7CC58(s32 arg0, s32 arg1, s32 arg2);
 void func_8007C094_7CC94(s16 saved);
 f32 mp_aspect_ratio(void);
+// src/game/config.cpp's: 1 when 2D Backgrounds is Zoom to Fill. widescreen.c's: the overlay last loaded.
+s32 recomp_bg_zoom_2d(void);
+s32 widescreen_current_overlay(void);
 
 // The slots past the game's 50, and their tiles.
 static BgSlot extra_slots[SLOTS - GAME_SLOTS];
@@ -340,6 +344,31 @@ static f32 top_edge(void) {
     return (f32)((D_800DF9C8_E05C8 + D_800DF9C4_E05C4) - 120) - viewport_part(D_800E18A8_E24A8[1], height, 240);
 }
 
+// 2D Backgrounds at Zoom to Fill (src/game/config.cpp): a map no wider than the screen (a menu's or a results screen's
+// picture, a board's opening) is zoomed about the screen's middle until it reaches a wide window's sides, its shape
+// kept and its top and bottom cut off by as much, rather than drawn at 4:3 with black beside it. The engine then finds
+// it reaching past 4:3 (board_back_view), so the picture is wide, and what is drawn over the map out to its edges (the
+// board's HUD) goes out to the window's. Left at 4:3, by the overlay playing (widescreen_current_overlay), are the
+// scenes whose 3D stands on the picture, which zoomed would move out from under it: the minigames (0x01-0x3C), the
+// ranking after them (0x3D), the boards and their duels (0x3E-0x4A) and Rules Land's board (0x4C), where a Bowser
+// Space's Bowser floated over his platform; and the boot's logos (0x57) and the title and its opening (0x62), whose
+// curtains, logo and PRESS START are laid out on 4:3.
+#define ZOOM_KEPT_LAST 0x4C
+#define ZOOM_KEPT_LOGOS 0x57
+#define ZOOM_KEPT_TITLE 0x62
+static void zoom_to_fill(s32 width, f32* left, f32* top, f32* scale) {
+    s32 overlay = widescreen_current_overlay();
+    f32 times = mp_aspect_ratio() / (4.0f / 3.0f);
+
+    if ((width <= 0) || (width > 320) || !recomp_bg_zoom_2d() || (times <= 1.0075f) || (overlay <= ZOOM_KEPT_LAST) ||
+        (overlay == ZOOM_KEPT_LOGOS) || (overlay == ZOOM_KEPT_TITLE)) {
+        return;
+    }
+    *left += (160.0f / *scale) * (1.0f - 1.0f / times);
+    *top += (120.0f / *scale) * (1.0f - 1.0f / times);
+    *scale *= times;
+}
+
 static s32 floor_div(f32 value, s32 by) {
     s32 whole = (s32)value;
     if ((f32)whole > value) {
@@ -464,9 +493,17 @@ RECOMP_PATCH void func_80052B4C_5374C(Gfx** game_gfx, s32 arg1, u8 arg2) {
         gfx_words(gfx, 0xE200001C, 0x00552248);
     }
 
-    // @recomp The tiles at their places on the map, moved by the scroll, zoomed and mirrored as the game draws them.
-    board_back_view(gfx, left_edge(), top_edge(), D_800CC210_CCE10, (D_800DF9C0_E05C0 & 0x10) != 0,
-                    D_800CC208_CCE08->unk8 * TILE_WIDTH);
+    // @recomp The tiles at their places on the map, moved by the scroll, zoomed and mirrored as the game draws them,
+    // and zoomed further to the window's sides where 2D Backgrounds is Zoom to Fill (zoom_to_fill).
+    {
+        f32 left = left_edge();
+        f32 top = top_edge();
+        f32 scale = D_800CC210_CCE10;
+        s32 width = D_800CC208_CCE08->unk8 * TILE_WIDTH;
+
+        zoom_to_fill(width, &left, &top, &scale);
+        board_back_view(gfx, left, top, scale, (D_800DF9C0_E05C0 & 0x10) != 0, width);
+    }
     for (i = 0; i < ROWS; i++) {
         for (j = 0; j < COLUMNS; j++) {
             if (grid[j][i] != NULL) {
